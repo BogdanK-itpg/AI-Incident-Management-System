@@ -51,11 +51,12 @@ def handle_intent(intent: str, params: Optional[Dict[str, str]]) -> str:
     # --- Incidents ---
     if intent == 'create_incident':
         if not params or 'title' not in params or 'description' not in params:
-            return "Недостатъчни параметри. Формат: създай инцидент [title] описание [description] категория [category]"
+            return "Недостатъчни параметри. Формат: създай инцидент [title] описание [description] категория [category] приоритет [priority]"
         return incidents.create_incident(
             params.get('title'),
             params.get('description'),
-            params.get('category', 'Друго')
+            params.get('category', 'Друго'),
+            params.get('priority')
         )
 
     if intent == 'list_incidents':

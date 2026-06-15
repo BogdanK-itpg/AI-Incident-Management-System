@@ -1,6 +1,6 @@
 """Incident Service - CRUD operations for incidents."""
 
-from models.incident import Incident
+from models.incident import Incident, create_incident_from_category
 from core.event_manager import EventManager
 from ai.classifier import IncidentClassifier
 from services.database_service import DatabaseService
@@ -24,21 +24,25 @@ def _trigger_event(event_name: str, data: dict):
     events.trigger(event_name, data)
 
 
-def create_incident(title: str, description: str, category: str = "Друго") -> str:
-    """Create a new incident with AI priority prediction."""
+def create_incident(title: str, description: str, category: str = "Друго", priority: str = None) -> str:
+    """Create a new incident with AI priority prediction (or manual)."""
     db, classifier, events = _get_service()
 
-    incident = Incident(
-        id=None,
-        title=title,
-        description=description,
-        category=category,
-        status="Open",
-        priority="Low"
-    )
+    if priority in ("Low", "Medium", "High"):
+        manual_priority = priority
+        incident = create_incident_from_category(
+            id=None, title=title, description=description,
+            category=category, status="Open", priority=manual_priority
+        )
+        new_priority = manual_priority
+    else:
+        incident = create_incident_from_category(
+            id=None, title=title, description=description,
+            category=category, status="Open", priority="Low"
+        )
+        new_priority = classifier.predict_priority(incident)
 
     old_priority = incident.priority
-    new_priority = classifier.predict_priority(incident)
     incident.priority = new_priority
 
     incident_id = db.insert_incident(incident)
@@ -58,6 +62,11 @@ def create_incident(title: str, description: str, category: str = "Друго") 
             "title": incident.title,
             "priority": new_priority
         })
+        tech = db.get_least_busy_technician()
+        if tech:
+            incident.assign_technician(tech.id)
+            tech.take_incident(incident_id)
+            db.update_incident(incident_id, {"assigned_technician": tech.id, "status": "In Progress"})
 
     return f"Инцидент '{title}' беше създаден с ID: {incident_id}, приоритет: {new_priority}"
 

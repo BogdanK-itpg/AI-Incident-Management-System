@@ -25,12 +25,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const title = document.getElementById('inc-title').value.trim();
         const description = document.getElementById('inc-description').value.trim();
         const category = document.getElementById('inc-category').value;
+        const priority = document.getElementById('inc-priority').value;
         if (!title || !description) return;
         try {
+            const body = { title, description, category };
+            if (priority) body.priority = priority;
             const res = await fetch('/api/incidents', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ title, description, category })
+                body: JSON.stringify(body)
             });
             const result = await res.json();
             if (!res.ok) {
@@ -149,24 +152,46 @@ async function loadIncidents() {
 }
 
 async function filterIncidents() {
-    const priority = document.getElementById('filter-priority').value.trim().toLowerCase();
-    if (!priority) { loadIncidents(); return; }
-    const map = { 'висок': 'High', 'high': 'High', 'среден': 'Medium', 'medium': 'Medium', 'нисък': 'Low', 'low': 'Low' };
-    const target = map[priority];
-    if (!target) { loadIncidents(); return; }
+    const priority = document.getElementById('filter-priority').value;
+    const status = document.getElementById('filter-status').value;
+    const category = document.getElementById('filter-category').value;
+    const search = document.getElementById('filter-search').value.trim().toLowerCase();
     try {
         const res = await fetch('/api/incidents');
         const incidents = await res.json();
-        const filtered = incidents.filter(i => i.priority === target);
+        let filtered = incidents;
+        if (priority) {
+            filtered = filtered.filter(i => i.priority === priority);
+        }
+        if (status) {
+            filtered = filtered.filter(i => i.status === status);
+        }
+        if (category) {
+            filtered = filtered.filter(i => i.category === category);
+        }
+        if (search) {
+            filtered = filtered.filter(i =>
+                i.title.toLowerCase().includes(search) ||
+                (i.description && i.description.toLowerCase().includes(search))
+            );
+        }
         const container = document.getElementById('incidents-list');
         if (filtered.length === 0) {
-            container.innerHTML = '<div class="empty-state">Няма инциденти с този приоритет</div>';
+            container.innerHTML = '<div class="empty-state">Няма инциденти, отговарящи на филтрите</div>';
             return;
         }
         container.innerHTML = renderTable(filtered, true);
     } catch (err) {
         console.error('Filter error:', err);
     }
+}
+
+function resetFilters() {
+    document.getElementById('filter-priority').value = '';
+    document.getElementById('filter-status').value = '';
+    document.getElementById('filter-category').value = '';
+    document.getElementById('filter-search').value = '';
+    loadIncidents();
 }
 
 async function loadTechnicians() {
@@ -266,16 +291,24 @@ async function showIncidentDetail(id) {
         if (res.status === 404) { alert(inc.error); return; }
         const priorityBg = { 'High': 'Висок', 'Medium': 'Среден', 'Low': 'Нисък' };
         const statusBg = { 'Open': 'Отворен', 'In Progress': 'В работа', 'Closed': 'Затворен' };
+        const typeLabels = {'hardware': 'Хардуер', 'software': 'Софтуер', 'network': 'Мрежа', 'security': 'Сигурност', 'general': 'Общ'};
+        let extra = '';
+        if (inc.incident_type === 'hardware' && inc.warranty_status) { extra += `<p><strong>Гаранция:</strong> ${inc.warranty_status}</p>`; }
+        if (inc.incident_type === 'software' && inc.software_version) { extra += `<p><strong>Версия:</strong> ${inc.software_version}</p>`; }
+        if (inc.incident_type === 'network' && inc.affected_devices !== undefined) { extra += `<p><strong>Засегнати устройства:</strong> ${inc.affected_devices}</p>`; }
+        if (inc.incident_type === 'security' && inc.data_sensitivity) { extra += `<p><strong>Чувствителност:</strong> ${inc.data_sensitivity}</p>`; }
         const html = `
             <div id="incident-detail">
                 <p><strong>ID:</strong> ${inc.id}</p>
                 <p><strong>Заглавие:</strong> ${inc.title}</p>
                 <p><strong>Описание:</strong> ${inc.description}</p>
                 <p><strong>Категория:</strong> ${inc.category}</p>
+                <p><strong>Тип:</strong> ${typeLabels[inc.incident_type] || inc.incident_type}</p>
                 <p><strong>Приоритет:</strong> ${priorityBg[inc.priority] || inc.priority}</p>
                 <p><strong>Статус:</strong> ${statusBg[inc.status] || inc.status}</p>
                 <p><strong>Създаден:</strong> ${inc.created_at}</p>
                 <p><strong>Техник:</strong> ${inc.technician_name || 'Не е назначен'}</p>
+                ${extra}
             </div>`;
         const container = document.getElementById('incidents-list');
         const existing = container.querySelector('#incident-detail');
@@ -289,7 +322,8 @@ async function showIncidentDetail(id) {
 function renderTable(incidents, withActions = false) {
     const priorityBg = { 'High': 'Висок', 'Medium': 'Среден', 'Low': 'Нисък' };
     const statusBg = { 'Open': 'Отворен', 'In Progress': 'В работа', 'Closed': 'Затворен' };
-    let html = '<table><tr><th>ID</th><th>Заглавие</th><th>Категория</th><th>Приоритет</th><th>Статус</th><th>Техник</th>';
+    const typeLabels = {'hardware': 'Хардуер', 'software': 'Софтуер', 'network': 'Мрежа', 'security': 'Сигурност', 'general': 'Общ'};
+    let html = '<table><tr><th>ID</th><th>Заглавие</th><th>Категория</th><th>Тип</th><th>Приоритет</th><th>Статус</th><th>Техник</th>';
     if (withActions) html += '<th>Действия</th>';
     html += '</tr>';
     incidents.forEach(inc => {
@@ -299,6 +333,7 @@ function renderTable(incidents, withActions = false) {
             <td>${inc.id}</td>
             <td>${inc.title}</td>
             <td>${inc.category}</td>
+            <td>${typeLabels[inc.incident_type] || inc.incident_type || '—'}</td>
             <td class="${pClass}">${priorityBg[inc.priority] || inc.priority}</td>
             <td class="${sClass}">${statusBg[inc.status] || inc.status}</td>
             <td>${inc.technician_name || '—'}</td>`;
@@ -396,12 +431,16 @@ function showEventNotification(event) {
     } else if (type === 'on_incident_created') {
         cls = 'created';
         label = 'НОВ ИНЦИДЕНТ';
+    } else if (type === 'on_technician_assigned') {
+        cls = 'assigned';
+        label = 'НАЗНАЧЕН ТЕХНИК';
     }
 
     let text = `${label}: `;
     if (type === 'on_incident_created') text += `${d.title} (ID: ${d.id}, Приоритет: ${d.priority})`;
     else if (type === 'on_priority_changed') text += `Инцидент ${d.id}: ${d.old_priority} -> ${d.new_priority}`;
     else if (type === 'on_critical_detected') text += `${d.title} (ID: ${d.id})`;
+    else if (type === 'on_technician_assigned') text += `Назначен техник ${d.technician_name} за инцидент ${d.incident_id} (${d.title})`;
     else text += JSON.stringify(d);
 
     const el = document.createElement('div');

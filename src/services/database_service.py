@@ -4,7 +4,7 @@ This module provides SQLite storage for incidents and technicians.
 """
 
 from typing import List, Optional, Dict, Any, Callable
-from models.incident import Incident
+from models.incident import Incident, create_incident_from_category
 from models.technician import Technician
 import db
 
@@ -66,7 +66,17 @@ class DatabaseService:
 
     def select_all_incidents(self) -> List[Incident]:
         """Select all incidents from the database."""
-        rows = db.fetch_all("SELECT * FROM incidents ORDER BY created_at DESC")
+        rows = db.fetch_all("""
+            SELECT * FROM incidents
+            ORDER BY
+                CASE priority
+                    WHEN 'High' THEN 0
+                    WHEN 'Medium' THEN 1
+                    WHEN 'Low' THEN 2
+                    ELSE 3
+                END,
+                created_at DESC
+        """)
         return [self._row_to_incident(row) for row in rows]
 
     def select_incidents_by_filter(self, filter_func: Callable[[Incident], bool]) -> List[Incident]:
@@ -119,8 +129,8 @@ class DatabaseService:
         return row['cnt'] if row else 0
 
     def _row_to_incident(self, row) -> Incident:
-        """Convert database row to Incident object."""
-        return Incident(
+        """Convert database row to Incident object (uses factory for subclass)."""
+        return create_incident_from_category(
             id=row['id'],
             title=row['title'],
             description=row['description'],
@@ -139,6 +149,28 @@ class DatabaseService:
             department=row['department'],
             active_tasks=[]
         )
+
+    def get_least_busy_technician(self) -> Optional[Technician]:
+        """Find the technician with the fewest active (non-closed) incidents.
+
+        Returns:
+            Technician with the lightest workload, or None if no technicians exist.
+        """
+        techs = self.select_all_technicians()
+        if not techs:
+            return None
+
+        all_incidents = self.select_all_incidents()
+        tech_loads = []
+        for t in techs:
+            active_count = sum(
+                1 for i in all_incidents
+                if i.assigned_technician == t.id and i.status != "Closed"
+            )
+            tech_loads.append((t, active_count))
+
+        tech_loads.sort(key=lambda x: x[1])
+        return tech_loads[0][0]
 
     def add_history(self, incident_id: int, action: str, details: str = ""):
         """Add a history record."""

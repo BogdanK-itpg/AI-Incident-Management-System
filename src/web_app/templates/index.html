@@ -38,9 +38,29 @@
             <div id="section-incidents" class="section">
                 <h2>Всички инциденти</h2>
                 <div class="toolbar">
-                    <input type="text" id="filter-priority" placeholder="Филтър по приоритет (Висок/Среден/Нисък)">
+                    <select id="filter-priority">
+                        <option value="">Всички приоритети</option>
+                        <option value="High">Висок</option>
+                        <option value="Medium">Среден</option>
+                        <option value="Low">Нисък</option>
+                    </select>
+                    <select id="filter-status">
+                        <option value="">Всички статуси</option>
+                        <option value="Open">Отворен</option>
+                        <option value="In Progress">В работа</option>
+                        <option value="Closed">Затворен</option>
+                    </select>
+                    <select id="filter-category">
+                        <option value="">Всички категории</option>
+                        <option value="Хардуер">Хардуер</option>
+                        <option value="Софтуер">Софтуер</option>
+                        <option value="Мрежа">Мрежа</option>
+                        <option value="Сигурност">Сигурност</option>
+                        <option value="Друго">Друго</option>
+                    </select>
+                    <input type="text" id="filter-search" placeholder="Търси в заглавие...">
                     <button onclick="filterIncidents()">Филтрирай</button>
-                    <button onclick="loadIncidents()">Изчисти</button>
+                    <button onclick="resetFilters()">Изчисти</button>
                 </div>
                 <div id="incidents-list"></div>
             </div>
@@ -59,6 +79,13 @@
                         <option>Мрежа</option>
                         <option>Сигурност</option>
                         <option>Друго</option>
+                    </select>
+                    <label>Приоритет (по избор - остави "Автоматично" за AI анализ)</label>
+                    <select id="inc-priority">
+                        <option value="">Автоматично (AI)</option>
+                        <option value="Low">Нисък</option>
+                        <option value="Medium">Среден</option>
+                        <option value="High">Висок</option>
                     </select>
                     <button type="submit">Създай</button>
                 </form>

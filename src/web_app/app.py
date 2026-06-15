@@ -7,7 +7,7 @@ from core.event_manager import EventManager
 from ai.classifier import IncidentClassifier
 from services.database_service import DatabaseService
 from services.file_service import export_incidents_to_json, export_incidents_to_json_string, import_incidents_from_json
-from models.incident import Incident
+from models.incident import Incident, create_incident_from_category
 from models.technician import Technician
 
 app = Flask(__name__)
@@ -29,9 +29,29 @@ def on_priority_changed(data):
 def on_critical_detected(data):
     event_queue.put({"type": "on_critical_detected", "data": data})
 
+def on_high_priority_auto_assign(data):
+    incident_id = data.get('id')
+    if incident_id:
+        tech = db.get_least_busy_technician()
+        if tech:
+            inc = db.select_incident(incident_id)
+            if inc:
+                inc.assign_technician(tech.id)
+                tech.take_incident(incident_id)
+                db.update_incident(incident_id, {"assigned_technician": tech.id, "status": "In Progress"})
+                event_queue.put({
+                    "type": "on_technician_assigned",
+                    "data": {
+                        "incident_id": incident_id,
+                        "technician_name": tech.name,
+                        "title": data.get('title', '')
+                    }
+                })
+
 event_manager.subscribe("on_incident_created", on_incident_created)
 event_manager.subscribe("on_priority_changed", on_priority_changed)
 event_manager.subscribe("on_critical_detected", on_critical_detected)
+event_manager.subscribe_with_priority("on_incident_created", on_high_priority_auto_assign, "High")
 
 PRIORITY_MAP = {"висок": "High", "high": "High", "среден": "Medium", "medium": "Medium", "нисък": "Low", "low": "Low"}
 PRIORITY_BG = {"High": "Висок", "Medium": "Среден", "Low": "Нисък"}
@@ -61,9 +81,14 @@ def create_incident():
     if not title or not description:
         return jsonify({"error": "Заглавието и описанието са задължителни"}), 400
 
-    incident = Incident(id=None, title=title, description=description, category=category, status="Open", priority="Low")
+    manual_priority = data.get('priority', '').strip()
+    if manual_priority in ("Low", "Medium", "High"):
+        incident = create_incident_from_category(id=None, title=title, description=description, category=category, status="Open", priority=manual_priority)
+        new_priority = manual_priority
+    else:
+        incident = create_incident_from_category(id=None, title=title, description=description, category=category, status="Open", priority="Low")
+        new_priority = classifier.predict_priority(incident)
     old_priority = incident.priority
-    new_priority = classifier.predict_priority(incident)
     incident.priority = new_priority
 
     incident_id = db.insert_incident(incident)

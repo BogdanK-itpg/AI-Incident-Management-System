@@ -73,6 +73,11 @@ class IncidentManager:
                 "title": incident.title,
                 "priority": new_priority
             })
+            tech = self._db.get_least_busy_technician()
+            if tech:
+                incident.assign_technician(tech.id)
+                tech.take_incident(incident_id)
+                self._db.update_incident(incident_id, {"assigned_technician": tech.id, "status": "In Progress"})
 
         return incident_id
 
