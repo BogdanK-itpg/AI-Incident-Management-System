@@ -65,12 +65,15 @@ class Incident:
 
     def to_dict(self) -> dict:
         """Convert incident to dictionary representation."""
+        created = self.created_at
+        if hasattr(created, 'isoformat'):
+            created = created.isoformat()
         return {
             "id": self.id,
             "title": self.title,
             "description": self.description,
             "category": self.category,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": str(created) if created else None,
             "status": self.status,
             "priority": self.priority,
             "assigned_technician": self.assigned_technician

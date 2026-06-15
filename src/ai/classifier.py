@@ -1,82 +1,75 @@
-"""IncidentClassifier - AI Placeholder for Priority Prediction.
+import os
+import numpy as np
+from typing import List, Optional
 
-This module provides a mock AI component that classifies incidents
-based on rule-based logic to predict priority levels.
-
-In a real system, this would use machine learning models to predict priority.
-"""
-
-from typing import List
-
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODEL_PATH = os.path.join(BASE_DIR, "priority_model.pkl")
 
 class IncidentClassifier:
-    """Classifier for predicting incident priority levels.
+    _model = None
 
-    Uses simple rule-based logic to determine priority:
-    - High: If description contains 'server', 'crash', 'down', 'critical', 'emergency'
-    - Medium: If description contains 'slow', 'delay', 'performance', 'lag'
-    - Low: All other cases
+    def __init__(self):
+        self._load_model()
 
-    In a production system, this would be replaced with actual ML model inference.
-    """
+    def _load_model(self):
+        if IncidentClassifier._model is not None:
+            return
+        if os.path.exists(MODEL_PATH):
+            try:
+                import joblib
+                IncidentClassifier._model = joblib.load(MODEL_PATH)
+            except Exception:
+                IncidentClassifier._model = None
 
-    HIGH_KEYWORDS = [
-        "server", "crash", "down", "critical", "emergency",
-        "failure", "outage", "breach", "hack", "attack",
-        "dead", "broken", "not working", "unavailable",
-        "сървър", "срив", "не работи", "критичен",
-        "авария", "хакер", "attack", "down", "failure"
-    ]
-
-    MEDIUM_KEYWORDS = [
-        "slow", "delay", "performance", "lag", "glitch",
-        "intermittent", "unstable", "error", "issue", "problem",
-        "бавен", "забавяне", "бавна", "проблем", "грешка",
-        "лоша", "лошо", "неефективност"
-    ]
+    def _is_model_loaded(self) -> bool:
+        return IncidentClassifier._model is not None
 
     def predict_priority(self, incident) -> str:
-        """Predict the priority level for an incident based on its description.
+        if not self._is_model_loaded():
+            return self._fallback_predict(incident.description)
+        try:
+            text = f"{incident.title} {incident.description}"
+            probs = IncidentClassifier._model.predict_proba([text])[0]
+            classes = IncidentClassifier._model.classes_
+            idx = int(np.argmax(probs))
+            confidence = float(probs[idx])
+            if confidence >= 0.45:
+                return classes[idx]
+            return self._fallback_predict(incident.description)
+        except Exception:
+            return self._fallback_predict(incident.description)
 
-        Args:
-            incident: Incident object with description attribute
-
-        Returns:
-            Priority level as string: 'Low', 'Medium', or 'High'
-        """
-        description = incident.description.lower()
-
-        for keyword in self.HIGH_KEYWORDS:
-            if keyword in description:
-                return "High"
-
-        for keyword in self.MEDIUM_KEYWORDS:
-            if keyword in description:
-                return "Medium"
-
-        return "Low"
+    def predict_proba(self, incident) -> dict:
+        if not self._is_model_loaded():
+            pred = self._fallback_predict(incident.description)
+            return {pred: 0.85}
+        try:
+            text = f"{incident.title} {incident.description}"
+            probs = IncidentClassifier._model.predict_proba([text])[0]
+            classes = IncidentClassifier._model.classes_
+            return {classes[i]: round(float(probs[i]), 3) for i in range(len(classes))}
+        except Exception:
+            pred = self._fallback_predict(incident.description)
+            return {pred: 0.85}
 
     def batch_predict(self, incidents: List) -> List[str]:
-        """Predict priorities for multiple incidents.
-
-        Args:
-            incidents: List of Incident objects
-
-        Returns:
-            List of priority strings
-        """
         return [self.predict_priority(inc) for inc in incidents]
 
-    def get_confidence(self, incident) -> float:
-        """Get mock confidence score for the prediction.
+    def _fallback_predict(self, description: str) -> str:
+        desc = description.lower()
+        high_keywords = ["server", "crash", "down", "critical", "emergency",
+            "failure", "outage", "breach", "hack", "attack", "dead", "broken",
+            "not working", "unavailable", "сървър", "срив", "не работи", "критичен",
+            "авария", "хакер", "пробив", "повреда", "атака", "спиране"]
+        medium_keywords = ["slow", "delay", "performance", "lag", "glitch",
+            "intermittent", "unstable", "error", "issue", "problem",
+            "бавен", "забавяне", "бавна", "проблем", "грешка", "лоша", "лошо",
+            "неефективност", "прекъсване", "нестабилен"]
 
-        In a real ML system, this would return actual model confidence.
-
-        Args:
-            incident: Incident object
-
-        Returns:
-            Mock confidence score between 0 and 1
-        """
-        import random
-        return round(random.uniform(0.7, 0.95), 2)
+        for kw in high_keywords:
+            if kw in desc:
+                return "High"
+        for kw in medium_keywords:
+            if kw in desc:
+                return "Medium"
+        return "Low"

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Система за управление на инциденти</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <h1>AI Система за управление на инциденти</h1>
+        <p>Уеб интерфейс</p>
+    </header>
+
+    <div id="event-feed" class="event-feed"></div>
+
+    <main>
+        <aside class="sidebar">
+            <nav>
+                <button class="nav-btn active" data-section="dashboard">Табло</button>
+                <button class="nav-btn" data-section="incidents">Инциденти</button>
+                <button class="nav-btn" data-section="create">Създай инцидент</button>
+                <button class="nav-btn" data-section="technicians">Техници</button>
+                <button class="nav-btn" data-section="files">Файлове</button>
+                <button class="nav-btn" data-section="statistics">Статистика</button>
+                <button class="nav-btn" data-section="analysis">Анализ</button>
+            </nav>
+        </aside>
+
+        <section class="content">
+            <div id="section-dashboard" class="section active">
+                <h2>Табло</h2>
+                <div id="dashboard-stats" class="stats-grid"></div>
+                <h3>Последни инциденти</h3>
+                <div id="dashboard-incidents"></div>
+            </div>
+
+            <div id="section-incidents" class="section">
+                <h2>Всички инциденти</h2>
+                <div class="toolbar">
+                    <input type="text" id="filter-priority" placeholder="Филтър по приоритет (Висок/Среден/Нисък)">
+                    <button onclick="filterIncidents()">Филтрирай</button>
+                    <button onclick="loadIncidents()">Изчисти</button>
+                </div>
+                <div id="incidents-list"></div>
+            </div>
+
+            <div id="section-create" class="section">
+                <h2>Създай нов инцидент</h2>
+                <form id="create-form">
+                    <label>Заглавие</label>
+                    <input type="text" id="inc-title" required>
+                    <label>Описание</label>
+                    <textarea id="inc-description" required></textarea>
+                    <label>Категория</label>
+                    <select id="inc-category">
+                        <option>Хардуер</option>
+                        <option>Софтуер</option>
+                        <option>Мрежа</option>
+                        <option>Сигурност</option>
+                        <option>Друго</option>
+                    </select>
+                    <button type="submit">Създай</button>
+                </form>
+            </div>
+
+            <div id="section-technicians" class="section">
+                <h2>Техници</h2>
+                <div id="technicians-list"></div>
+                <h3>Добави техник</h3>
+                <form id="tech-form">
+                    <label>Име</label>
+                    <input type="text" id="tech-name" required>
+                    <label>Отдел</label>
+                    <input type="text" id="tech-department" required>
+                    <button type="submit">Добави</button>
+                </form>
+            </div>
+
+            <div id="section-files" class="section">
+                <h2>Файлове (JSON импорт/експорт)</h2>
+                <div class="toolbar">
+                    <button class="btn btn-primary" onclick="exportJSON()">Експортирай JSON</button>
+                </div>
+                <h3>Импорт на инциденти от JSON</h3>
+                <form id="import-form">
+                    <label>Изберете JSON файл</label>
+                    <input type="file" id="import-file" accept=".json">
+                    <button type="submit">Импортирай</button>
+                </form>
+                <div id="import-result"></div>
+            </div>
+
+            <div id="section-statistics" class="section">
+                <h2>Статистика</h2>
+                <div id="statistics-content"></div>
+                <h3>История на действията</h3>
+                <div id="history-content"></div>
+            </div>
+
+            <div id="section-analysis" class="section">
+                <h2>Анализ на данни с Python</h2>
+                <div id="analysis-content"></div>
+                <button class="btn btn-primary" onclick="loadAnalysis()">Обнови анализа</button>
+            </div>
+        </section>
+    </main>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>
